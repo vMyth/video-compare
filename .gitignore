@@ -1,0 +1,25 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+target/
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Environment
+.env
+.env.local
+
+# Tauri
+src-tauri/target/
+
+# FFmpeg binaries (user should download separately)
+src-tauri/bin/ffmpeg*
+!src-tauri/bin/.gitkeep

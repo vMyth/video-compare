@@ -1,0 +1,97 @@
+use serde::Serialize;
+use std::sync::atomic::{AtomicBool, Ordering};
+use tauri::{AppHandle, Emitter};
+use tauri_plugin_shell::ShellExt;
+
+// Global state for tracking export process
+static EXPORT_CANCELLED: AtomicBool = AtomicBool::new(false);
+
+#[derive(Clone, Serialize)]
+struct ExportProgress {
+    progress: f32,
+    status: String,
+}
+
+#[tauri::command]
+async fn export_side_by_side(
+    app: AppHandle,
+    video1_path: String,
+    video2_path: String,
+    output_path: String,
+    preset: String,
+    quality: u32,
+) -> Result<(), String> {
+    EXPORT_CANCELLED.store(false, Ordering::SeqCst);
+
+    // Emit starting progress
+    app.emit("export-progress", ExportProgress {
+        progress: 0.0,
+        status: "Starting FFmpeg...".to_string(),
+    }).ok();
+
+    let shell = app.shell();
+
+    // Build the filter complex for side-by-side video
+    let filter = "[0:v]scale=960:-1[v0];[1:v]scale=960:-1[v1];[v0][v1]hstack=inputs=2[outv]".to_string();
+
+    // Build FFmpeg arguments
+    let args = vec![
+        "-y".to_string(),
+        "-i".to_string(), video1_path,
+        "-i".to_string(), video2_path,
+        "-filter_complex".to_string(), filter,
+        "-map".to_string(), "[outv]".to_string(),
+        "-c:v".to_string(), "libx264".to_string(),
+        "-preset".to_string(), preset,
+        "-crf".to_string(), quality.to_string(),
+        "-progress".to_string(), "pipe:1".to_string(),
+        output_path,
+    ];
+
+    app.emit("export-progress", ExportProgress {
+        progress: 0.1,
+        status: "Processing videos...".to_string(),
+    }).ok();
+
+    // Spawn FFmpeg process
+    let output = shell
+        .sidecar("bin/ffmpeg")
+        .map_err(|e| format!("Failed to create FFmpeg sidecar: {}", e))?
+        .args(args)
+        .output()
+        .await
+        .map_err(|e| format!("Failed to execute FFmpeg: {}", e))?;
+
+    if EXPORT_CANCELLED.load(Ordering::SeqCst) {
+        app.emit("export-error", "Export cancelled").ok();
+        return Err("Export cancelled".to_string());
+    }
+
+    if output.status.success() {
+        app.emit("export-progress", ExportProgress {
+            progress: 1.0,
+            status: "Complete!".to_string(),
+        }).ok();
+        app.emit("export-complete", ()).ok();
+        Ok(())
+    } else {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        app.emit("export-error", stderr.to_string()).ok();
+        Err(format!("FFmpeg failed: {}", stderr))
+    }
+}
+
+#[tauri::command]
+fn cancel_export() {
+    EXPORT_CANCELLED.store(true, Ordering::SeqCst);
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_shell::init())
+        .plugin(tauri_plugin_dialog::init())
+        .invoke_handler(tauri::generate_handler![export_side_by_side, cancel_export])
+        .run(tauri::generate_context!())
+        .expect("error while running tauri application");
+}
