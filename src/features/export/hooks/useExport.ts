@@ -10,6 +10,12 @@ interface ExportProgress {
 interface ExportOptions {
   preset: "ultrafast" | "fast" | "medium" | "slow";
   quality: number;
+  video1Start: number;
+  video1End: number;
+  video2Start: number;
+  video2End: number;
+  trimEnabled: boolean;
+  includeAudio: boolean;
 }
 
 export function useExport() {
@@ -58,6 +64,12 @@ export function useExport() {
           outputPath,
           preset: options.preset,
           quality: options.quality,
+          video1Start: options.video1Start,
+          video1End: options.video1End,
+          video2Start: options.video2Start,
+          video2End: options.video2End,
+          trimEnabled: options.trimEnabled,
+          includeAudio: options.includeAudio,
         });
       } catch (e) {
         setError(e as string);

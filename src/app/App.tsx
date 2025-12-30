@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { FilePicker } from "../features/file-picker/components/FilePicker";
 import { SyncedVideoPlayer } from "../features/video-player/components/SyncedVideoPlayer";
+import { TrimControls } from "../features/trim/components/TrimControls";
 import { ExportModal } from "../features/export/components/ExportModal";
 import { useVideoStore } from "../stores/videoStore";
 
@@ -55,8 +56,11 @@ function App() {
 
         <SyncedVideoPlayer video1Path={video1Path} video2Path={video2Path} />
 
+        {/* Trim controls - only shown when both videos are loaded */}
+        {video1Path && video2Path && <TrimControls />}
+
         <div className="mt-6 text-center text-zinc-500 text-sm">
-          <p>Keyboard shortcuts: Space = Play/Pause, Arrow keys = Seek</p>
+          <p>Keyboard shortcuts: Space = Play/Pause, Arrow keys = Seek, M = Mute</p>
         </div>
       </div>
 

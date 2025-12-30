@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { save } from "@tauri-apps/plugin-dialog";
 import { useExport } from "../hooks/useExport";
+import { useVideoStore } from "../../../stores/videoStore";
 
 interface ExportModalProps {
   isOpen: boolean;
@@ -18,6 +19,9 @@ export function ExportModal({
   const { isExporting, progress, error, startExport, cancelExport } = useExport();
   const [preset, setPreset] = useState<"fast" | "medium" | "slow">("medium");
   const [quality, setQuality] = useState(23);
+  const [includeAudio, setIncludeAudio] = useState(false);
+
+  const { trimSettings, video1Duration, video2Duration } = useVideoStore();
 
   const handleExport = async () => {
     const outputPath = await save({
@@ -29,9 +33,17 @@ export function ExportModal({
       await startExport(video1Path, video2Path, outputPath, {
         preset,
         quality,
+        video1Start: trimSettings.video1TrimStart,
+        video1End: trimSettings.video1TrimEnd,
+        video2Start: trimSettings.video2TrimStart,
+        video2End: trimSettings.video2TrimEnd,
+        trimEnabled: trimSettings.trimEnabled,
+        includeAudio,
       });
     }
   };
+
+  const hasDurationDifference = Math.abs(video1Duration - video2Duration) > 0.1;
 
   if (!isOpen) return null;
 
@@ -57,7 +69,7 @@ export function ExportModal({
               </select>
             </div>
 
-            <div className="mb-6">
+            <div className="mb-4">
               <label className="block text-sm text-zinc-400 mb-2">
                 Quality (CRF: {quality})
               </label>
@@ -73,6 +85,44 @@ export function ExportModal({
                 Lower = better quality, larger file
               </p>
             </div>
+
+            {/* Audio option */}
+            <div className="mb-4">
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={includeAudio}
+                  onChange={(e) => setIncludeAudio(e.target.checked)}
+                  className="w-4 h-4 rounded bg-zinc-700 border-zinc-600 text-blue-500 focus:ring-blue-500 focus:ring-offset-zinc-800"
+                />
+                <span className="text-sm">Include audio</span>
+              </label>
+              <p className="text-xs text-zinc-500 mt-1 ml-6">
+                {includeAudio ? "Audio from Video 1 will be included" : "Export video only (no audio)"}
+              </p>
+            </div>
+
+            {/* Trim info */}
+            {hasDurationDifference && (
+              <div className="mb-4 p-3 bg-zinc-900 rounded-lg border border-zinc-700">
+                <p className="text-sm text-zinc-400 mb-1">Duration Info</p>
+                {trimSettings.trimEnabled ? (
+                  <p className="text-sm">
+                    Exporting{" "}
+                    <span className="text-blue-400 font-medium">
+                      {trimSettings.effectiveDuration.toFixed(2)}s
+                    </span>{" "}
+                    <span className="text-zinc-500">
+                      (trimmed from {Math.max(video1Duration, video2Duration).toFixed(2)}s)
+                    </span>
+                  </p>
+                ) : (
+                  <p className="text-sm text-yellow-400">
+                    Videos have different lengths. Enable trimming for synced export.
+                  </p>
+                )}
+              </div>
+            )}
 
             <div className="flex gap-2">
               <button

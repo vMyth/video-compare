@@ -20,6 +20,12 @@ async fn export_side_by_side(
     output_path: String,
     preset: String,
     quality: u32,
+    video1_start: f64,
+    video1_end: f64,
+    video2_start: f64,
+    video2_end: f64,
+    trim_enabled: bool,
+    include_audio: bool,
 ) -> Result<(), String> {
     EXPORT_CANCELLED.store(false, Ordering::SeqCst);
 
@@ -36,18 +42,49 @@ async fn export_side_by_side(
     let filter = "[0:v]scale=640:720:force_original_aspect_ratio=decrease,pad=640:720:(ow-iw)/2:(oh-ih)/2[v0];[1:v]scale=640:720:force_original_aspect_ratio=decrease,pad=640:720:(ow-iw)/2:(oh-ih)/2[v1];[v0][v1]hstack=inputs=2[outv]".to_string();
 
     // Build FFmpeg arguments
-    let args = vec![
-        "-y".to_string(),
-        "-i".to_string(), video1_path,
-        "-i".to_string(), video2_path,
+    let mut args = vec!["-y".to_string()];
+
+    if trim_enabled {
+        // Add seek for video 1
+        args.push("-ss".to_string());
+        args.push(format!("{:.3}", video1_start));
+        args.push("-i".to_string());
+        args.push(video1_path);
+
+        // Add seek for video 2
+        args.push("-ss".to_string());
+        args.push(format!("{:.3}", video2_start));
+        args.push("-i".to_string());
+        args.push(video2_path);
+
+        // Calculate output duration (should be same for both after trim)
+        let duration = (video1_end - video1_start).min(video2_end - video2_start);
+        args.push("-t".to_string());
+        args.push(format!("{:.3}", duration));
+    } else {
+        args.push("-i".to_string());
+        args.push(video1_path);
+        args.push("-i".to_string());
+        args.push(video2_path);
+    }
+
+    args.extend(vec![
         "-filter_complex".to_string(), filter,
         "-map".to_string(), "[outv]".to_string(),
         "-c:v".to_string(), "libx264".to_string(),
         "-preset".to_string(), preset,
         "-crf".to_string(), quality.to_string(),
+    ]);
+
+    // Handle audio
+    if !include_audio {
+        args.push("-an".to_string()); // No audio
+    }
+
+    args.extend(vec![
         "-progress".to_string(), "pipe:1".to_string(),
         output_path,
-    ];
+    ]);
 
     app.emit("export-progress", ExportProgress {
         progress: 0.1,
