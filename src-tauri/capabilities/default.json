@@ -9,6 +9,8 @@
     "shell:allow-spawn",
     "shell:allow-open",
     "dialog:allow-open",
-    "dialog:allow-save"
+    "dialog:allow-save",
+    "fs:default",
+    "fs:read-all"
   ]
 }

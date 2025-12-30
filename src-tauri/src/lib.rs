@@ -32,7 +32,8 @@ async fn export_side_by_side(
     let shell = app.shell();
 
     // Build the filter complex for side-by-side video
-    let filter = "[0:v]scale=960:-1[v0];[1:v]scale=960:-1[v1];[v0][v1]hstack=inputs=2[outv]".to_string();
+    // Scale both videos to same height (720p) and ensure dimensions are even (divisible by 2)
+    let filter = "[0:v]scale=640:720:force_original_aspect_ratio=decrease,pad=640:720:(ow-iw)/2:(oh-ih)/2[v0];[1:v]scale=640:720:force_original_aspect_ratio=decrease,pad=640:720:(ow-iw)/2:(oh-ih)/2[v1];[v0][v1]hstack=inputs=2[outv]".to_string();
 
     // Build FFmpeg arguments
     let args = vec![
@@ -55,7 +56,7 @@ async fn export_side_by_side(
 
     // Spawn FFmpeg process
     let output = shell
-        .sidecar("bin/ffmpeg")
+        .sidecar("ffmpeg")
         .map_err(|e| format!("Failed to create FFmpeg sidecar: {}", e))?
         .args(args)
         .output()
@@ -91,6 +92,7 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_fs::init())
         .invoke_handler(tauri::generate_handler![export_side_by_side, cancel_export])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

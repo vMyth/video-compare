@@ -64,6 +64,9 @@ export function SyncedVideoPlayer({ video1Path, video2Path }: SyncedVideoPlayerP
               ref={video1Ref}
               src={getVideoSource(video1Path)}
               onLoadedMetadata={handleLoadedMetadata}
+              onError={(e) => console.error("Video 1 error:", e, (e.target as HTMLVideoElement).error)}
+              onCanPlay={() => console.log("Video 1 can play")}
+              controls
               className="w-full rounded-lg bg-black aspect-video object-contain"
             />
           ) : (
@@ -94,6 +97,9 @@ export function SyncedVideoPlayer({ video1Path, video2Path }: SyncedVideoPlayerP
               ref={video2Ref}
               src={getVideoSource(video2Path)}
               onLoadedMetadata={handleLoadedMetadata}
+              onError={(e) => console.error("Video 2 error:", e, (e.target as HTMLVideoElement).error)}
+              onCanPlay={() => console.log("Video 2 can play")}
+              controls
               className="w-full rounded-lg bg-black aspect-video object-contain"
             />
           ) : (
