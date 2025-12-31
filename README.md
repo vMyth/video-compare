@@ -1,17 +1,44 @@
 # Video Compare
 
-A desktop application for comparing two videos side by side and exporting them as a single combined video.
+A desktop application for comparing two videos side by side with synchronized playback, trimming, and combined export.
 
 ## Features
 
+### Core Features
 - **Side-by-Side Video Viewing**: Load two videos and view them simultaneously
-- **Synchronized Playback**: Both videos play in sync with shared controls
-- **Video Export**: Combine both videos into a single side-by-side output using FFmpeg
-- **Cross-Platform**: Built with Tauri for Windows, macOS, and Linux support
+- **Synchronized Playback**: Both videos play perfectly in sync with shared controls
+- **Video Trimming**: Automatically trim longer videos to match duration (front or back trim)
+- **Combined Export**: Export both videos as a single side-by-side video using FFmpeg
 
-## Screenshots
+### Playback Controls
+- **Play/Pause**: Space bar or click the play button
+- **Seek**: Click anywhere on the progress bar or use arrow keys (5 second jumps)
+- **Frame-by-Frame Navigation**: Step through frames with `,` and `.` keys
+- **Mute/Unmute**: Press `M` to toggle audio
 
-*Upload two videos, view them side by side, and export as one combined video.*
+### Additional Features
+- **Drag & Drop**: Drop video files directly onto the video slots
+- **Swap Videos**: Press `S` to swap left and right videos
+- **Video Info Overlay**: Press `I` to show resolution and duration overlay
+- **Audio Source Selection**: Choose audio from Video 1, Video 2, or no audio in export
+- **Export Presets**: Choose encoding speed (ultrafast to slow) and quality
+- **Real-time Export Progress**: Live progress bar with percentage during export
+- **Cancel Export**: Stop export at any time (partial file is deleted)
+- **Loading States**: Visual feedback while videos load
+- **Error Handling**: Clear error messages when video loading fails
+
+## Keyboard Shortcuts
+
+| Key | Action |
+|-----|--------|
+| `Space` | Play/Pause |
+| `←` | Seek back 5 seconds |
+| `→` | Seek forward 5 seconds |
+| `,` | Previous frame |
+| `.` | Next frame |
+| `M` | Toggle mute |
+| `S` | Swap videos |
+| `I` | Toggle info overlay |
 
 ## Tech Stack
 
@@ -52,7 +79,7 @@ Download the latest release from the [Releases](https://github.com/yourusername/
 
 3. **Download FFmpeg**
 
-   Download the FFmpeg binary for your platform and place it in the `src-tauri/` directory:
+   Download the FFmpeg binary for your platform and place it in `src-tauri/binaries/`:
 
    - **Windows**: Name it `ffmpeg-x86_64-pc-windows-msvc.exe`
    - **macOS (Intel)**: Name it `ffmpeg-x86_64-apple-darwin`
@@ -73,51 +100,91 @@ Download the latest release from the [Releases](https://github.com/yourusername/
 
 ## Usage
 
-1. **Load Videos**: Click on the left or right video panel to select a video file
-2. **Playback Controls**: Use the play/pause button to control synchronized playback
-3. **Seek**: Click anywhere on the progress bar to seek both videos
-4. **Export**: Click the "Export Side-by-Side" button to combine both videos into one file
+### Loading Videos
+
+1. **File Picker**: Click "Select Video 1" or "Select Video 2" buttons
+2. **Drag & Drop**: Drop video files directly onto the left or right video slot
+
+### Playback
+
+- Videos are automatically synchronized
+- Controls are disabled until both videos are loaded
+- Use keyboard shortcuts or on-screen controls
+
+### Trimming
+
+When videos have different durations:
+1. **Trim Mode**: Choose "Trim Front" or "Trim Back" to align videos
+2. **Enable/Disable**: Toggle trimming on or off
+3. The longer video is automatically trimmed to match the shorter one
+
+### Exporting
+
+1. Click **"Export Side-by-Side"** button
+2. Configure export settings:
+   - **Preset**: ultrafast (fast encoding) to slow (better compression)
+   - **Quality**: 0-51 CRF value (lower = better quality, larger file)
+   - **Audio Source**: None, Video 1, or Video 2
+3. Choose save location
+4. Monitor progress with real-time percentage
+5. Cancel anytime if needed
 
 ### Supported Video Formats
 
-The application supports all video formats that FFmpeg can process, including:
+The application supports all video formats that FFmpeg can process:
 - MP4, MKV, AVI, MOV, WebM
 - H.264, H.265/HEVC, VP9, AV1
 - And many more
 
 ### Export Settings
 
-The exported video uses the following settings:
-- **Resolution**: 1280x720 (640x720 per video)
+The exported video uses:
+- **Resolution**: 1280x720 (640x720 per video, scaled and padded)
 - **Codec**: H.264 (libx264)
-- **Quality**: CRF 23 (good balance of quality and file size)
-- **Audio**: Disabled (video-only export)
+- **Audio Codec**: AAC (when audio source is selected)
 
 ## Project Structure
 
 ```
 video-compare/
-├── src/                      # React frontend
-│   ├── components/           # UI components
-│   │   ├── VideoPlayer.tsx   # Individual video player
-│   │   ├── VideoContainer.tsx # Side-by-side container
-│   │   ├── Controls.tsx      # Playback controls
-│   │   └── ExportButton.tsx  # Export functionality
-│   ├── store/                # Zustand state management
-│   │   └── useVideoStore.ts  # Video state store
-│   ├── services/             # Service utilities
-│   │   └── tauri.ts          # Tauri API helpers
-│   ├── App.tsx               # Main app component
-│   └── main.tsx              # Entry point
-├── src-tauri/                # Rust backend
+├── src/                          # React frontend
+│   ├── app/
+│   │   └── App.tsx               # Main app component
+│   ├── features/
+│   │   ├── video-player/
+│   │   │   ├── components/
+│   │   │   │   ├── SyncedVideoPlayer.tsx  # Main video display
+│   │   │   │   └── VideoControls.tsx      # Playback controls
+│   │   │   └── hooks/
+│   │   │       └── useVideoSync.ts        # Sync logic
+│   │   ├── file-picker/
+│   │   │   └── components/
+│   │   │       └── FilePicker.tsx         # File selection
+│   │   ├── trim/
+│   │   │   └── components/
+│   │   │       ├── TrimControls.tsx       # Trim UI
+│   │   │       ├── TrimSlider.tsx         # Trim range slider
+│   │   │       └── TrimNumberInput.tsx    # Manual trim input
+│   │   └── export/
+│   │       ├── components/
+│   │       │   └── ExportModal.tsx        # Export dialog
+│   │       └── hooks/
+│   │           └── useExport.ts           # Export logic
+│   ├── stores/
+│   │   └── videoStore.ts          # Zustand state
+│   ├── services/
+│   │   └── tauri.ts               # Tauri helpers
+│   └── main.tsx                   # Entry point
+├── src-tauri/                     # Rust backend
 │   ├── src/
-│   │   └── lib.rs            # Tauri commands (FFmpeg export)
-│   ├── capabilities/         # Tauri permissions
-│   ├── icons/                # App icons
-│   ├── Cargo.toml            # Rust dependencies
-│   └── tauri.conf.json       # Tauri configuration
-├── package.json              # Node.js dependencies
-└── README.md                 # This file
+│   │   └── lib.rs                 # FFmpeg commands
+│   ├── binaries/                  # FFmpeg sidecar
+│   ├── capabilities/              # Tauri permissions
+│   ├── icons/                     # App icons
+│   ├── Cargo.toml                 # Rust dependencies
+│   └── tauri.conf.json            # Tauri config
+├── package.json
+└── README.md
 ```
 
 ## Development
@@ -130,12 +197,14 @@ video-compare/
 | `npm run build` | Build frontend for production |
 | `npm run tauri dev` | Run app in development mode |
 | `npm run tauri build` | Build production installers |
+| `npm run tauri icon <path>` | Generate app icons from image |
 
-### Key Files
+### Architecture
 
-- [src/store/useVideoStore.ts](src/store/useVideoStore.ts) - State management for video playback
-- [src/components/VideoContainer.tsx](src/components/VideoContainer.tsx) - Main video display layout
-- [src-tauri/src/lib.rs](src-tauri/src/lib.rs) - Rust backend with FFmpeg integration
+- **State Management**: Zustand store manages video paths, durations, trim settings, and playback state
+- **Video Sync**: Custom hook using `requestAnimationFrame` keeps both videos synchronized
+- **FFmpeg Integration**: Rust backend spawns FFmpeg as a sidecar process with progress streaming
+- **Drag & Drop**: Uses Tauri's native file drop events with position-based hit detection
 
 ## Troubleshooting
 
@@ -153,16 +222,31 @@ Make sure the asset protocol is enabled in `tauri.conf.json`:
 
 ### FFmpeg not found
 
-Ensure the FFmpeg binary is placed in `src-tauri/` with the correct platform-specific name and that `externalBin` is configured in `tauri.conf.json`:
+Ensure the FFmpeg binary is in `src-tauri/binaries/` with the correct platform-specific name:
 ```json
 "bundle": {
-  "externalBin": ["ffmpeg"]
+  "externalBin": ["binaries/ffmpeg"]
 }
 ```
 
-### Export fails with dimension error
+### Export fails
 
-The FFmpeg filter automatically scales and pads videos to ensure dimensions are divisible by 2, which is required by most video codecs.
+- Check that both videos are loaded
+- Ensure you have write permission to the output directory
+- Try a different output location
+
+### Controls are disabled
+
+Playback controls require both videos to be loaded. Load a second video to enable controls.
+
+## Security
+
+The application uses minimal permissions:
+- **shell:allow-spawn/kill**: Required for FFmpeg process
+- **dialog:allow-open/save**: Required for file pickers
+- **fs:read-all**: Required to load videos from any location
+
+CSP is configured to prevent script injection (no `unsafe-eval` in production).
 
 ## Contributing
 
@@ -182,3 +266,4 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 - [FFmpeg](https://ffmpeg.org/) - Video processing
 - [React](https://react.dev/) - UI framework
 - [Tailwind CSS](https://tailwindcss.com/) - Styling
+- [Zustand](https://zustand-demo.pmnd.rs/) - State management
