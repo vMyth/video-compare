@@ -1,8 +1,10 @@
-import { useRef, useEffect, useState, DragEvent } from "react";
+import { useRef, useEffect, useState } from "react";
 import { useVideoSync } from "../hooks/useVideoSync";
 import { VideoControls } from "./VideoControls";
 import { getVideoSource } from "../../../services/tauri";
 import { useVideoStore } from "../../../stores/videoStore";
+import { listen } from "@tauri-apps/api/event";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 
 const VIDEO_EXTENSIONS = ["mp4", "webm", "mov", "avi", "mkv"];
 
@@ -22,52 +24,77 @@ export function SyncedVideoPlayer({ video1Path, video2Path }: SyncedVideoPlayerP
     showInfoOverlay, toggleInfoOverlay
   } = useVideoStore();
 
-  const [dragOver1, setDragOver1] = useState(false);
-  const [dragOver2, setDragOver2] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
   const [loading1, setLoading1] = useState(false);
   const [loading2, setLoading2] = useState(false);
   const [error1, setError1] = useState<string | null>(null);
   const [error2, setError2] = useState<string | null>(null);
+
+  const video1ContainerRef = useRef<HTMLDivElement>(null);
+  const video2ContainerRef = useRef<HTMLDivElement>(null);
 
   const isVideoFile = (fileName: string) => {
     const ext = fileName.split(".").pop()?.toLowerCase();
     return ext && VIDEO_EXTENSIONS.includes(ext);
   };
 
-  const handleDragOver = (e: DragEvent, slot: 1 | 2) => {
-    e.preventDefault();
-    e.stopPropagation();
-    if (slot === 1) setDragOver1(true);
-    else setDragOver2(true);
-  };
+  // Tauri drag-drop event handling
+  useEffect(() => {
+    let unlistenDrop: (() => void) | undefined;
+    let unlistenEnter: (() => void) | undefined;
+    let unlistenLeave: (() => void) | undefined;
 
-  const handleDragLeave = (e: DragEvent, slot: 1 | 2) => {
-    e.preventDefault();
-    e.stopPropagation();
-    if (slot === 1) setDragOver1(false);
-    else setDragOver2(false);
-  };
+    const setupListeners = async () => {
+      // Listen for file drop
+      unlistenDrop = await listen<{ paths: string[]; position: { x: number; y: number } }>(
+        "tauri://drag-drop",
+        (event) => {
+          setIsDragging(false);
+          const { paths, position } = event.payload;
 
-  const handleDrop = async (e: DragEvent, slot: 1 | 2) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setDragOver1(false);
-    setDragOver2(false);
+          if (paths.length > 0) {
+            const filePath = paths[0];
+            if (isVideoFile(filePath)) {
+              // Determine which video slot based on drop position
+              const v1Rect = video1ContainerRef.current?.getBoundingClientRect();
+              const v2Rect = video2ContainerRef.current?.getBoundingClientRect();
 
-    const files = e.dataTransfer.files;
-    if (files.length > 0) {
-      const file = files[0];
-      if (isVideoFile(file.name)) {
-        // For Tauri, we need the file path - use webkitRelativePath or path
-        // In Tauri, dropped files have path property via File System Access
-        const path = (file as File & { path?: string }).path;
-        if (path) {
-          if (slot === 1) setVideo1(path);
-          else setVideo2(path);
+              if (v1Rect && position.x >= v1Rect.left && position.x <= v1Rect.right &&
+                  position.y >= v1Rect.top && position.y <= v1Rect.bottom) {
+                setVideo1(filePath);
+              } else if (v2Rect && position.x >= v2Rect.left && position.x <= v2Rect.right &&
+                         position.y >= v2Rect.top && position.y <= v2Rect.bottom) {
+                setVideo2(filePath);
+              } else {
+                // Default: if no video1, set video1, else set video2
+                if (!video1Path) {
+                  setVideo1(filePath);
+                } else {
+                  setVideo2(filePath);
+                }
+              }
+            }
+          }
         }
-      }
-    }
-  };
+      );
+
+      unlistenEnter = await listen("tauri://drag-enter", () => {
+        setIsDragging(true);
+      });
+
+      unlistenLeave = await listen("tauri://drag-leave", () => {
+        setIsDragging(false);
+      });
+    };
+
+    setupListeners();
+
+    return () => {
+      unlistenDrop?.();
+      unlistenEnter?.();
+      unlistenLeave?.();
+    };
+  }, [video1Path, setVideo1, setVideo2]);
 
   const trimConfig = {
     trimEnabled: trimSettings.trimEnabled,
@@ -215,10 +242,8 @@ export function SyncedVideoPlayer({ video1Path, video2Path }: SyncedVideoPlayerP
       <div className="flex gap-4">
         {/* Video 1 */}
         <div
-          className={`flex-1 relative ${dragOver1 ? "ring-2 ring-blue-500 ring-offset-2 ring-offset-zinc-950" : ""}`}
-          onDragOver={(e) => handleDragOver(e, 1)}
-          onDragLeave={(e) => handleDragLeave(e, 1)}
-          onDrop={(e) => handleDrop(e, 1)}
+          ref={video1ContainerRef}
+          className={`flex-1 relative ${isDragging ? "ring-2 ring-blue-500 ring-offset-2 ring-offset-zinc-950" : ""}`}
         >
           {video1Path ? (
             <>
@@ -259,7 +284,7 @@ export function SyncedVideoPlayer({ video1Path, video2Path }: SyncedVideoPlayerP
               )}
             </>
           ) : (
-            <div className={`aspect-video bg-zinc-800 rounded-lg flex items-center justify-center text-zinc-500 border-2 border-dashed ${dragOver1 ? "border-blue-500 bg-zinc-700" : "border-zinc-700"} transition-colors`}>
+            <div className={`aspect-video bg-zinc-800 rounded-lg flex items-center justify-center text-zinc-500 border-2 border-dashed ${isDragging ? "border-blue-500 bg-zinc-700" : "border-zinc-700"} transition-colors`}>
               <div className="text-center">
                 <svg
                   xmlns="http://www.w3.org/2000/svg"
@@ -284,10 +309,8 @@ export function SyncedVideoPlayer({ video1Path, video2Path }: SyncedVideoPlayerP
 
         {/* Video 2 */}
         <div
-          className={`flex-1 relative ${dragOver2 ? "ring-2 ring-blue-500 ring-offset-2 ring-offset-zinc-950" : ""}`}
-          onDragOver={(e) => handleDragOver(e, 2)}
-          onDragLeave={(e) => handleDragLeave(e, 2)}
-          onDrop={(e) => handleDrop(e, 2)}
+          ref={video2ContainerRef}
+          className={`flex-1 relative ${isDragging ? "ring-2 ring-blue-500 ring-offset-2 ring-offset-zinc-950" : ""}`}
         >
           {video2Path ? (
             <>
@@ -328,7 +351,7 @@ export function SyncedVideoPlayer({ video1Path, video2Path }: SyncedVideoPlayerP
               )}
             </>
           ) : (
-            <div className={`aspect-video bg-zinc-800 rounded-lg flex items-center justify-center text-zinc-500 border-2 border-dashed ${dragOver2 ? "border-blue-500 bg-zinc-700" : "border-zinc-700"} transition-colors`}>
+            <div className={`aspect-video bg-zinc-800 rounded-lg flex items-center justify-center text-zinc-500 border-2 border-dashed ${isDragging ? "border-blue-500 bg-zinc-700" : "border-zinc-700"} transition-colors`}>
               <div className="text-center">
                 <svg
                   xmlns="http://www.w3.org/2000/svg"
