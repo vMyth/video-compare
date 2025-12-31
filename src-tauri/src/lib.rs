@@ -1,10 +1,11 @@
 use serde::Serialize;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Mutex;
 use tauri::{AppHandle, Emitter};
+use tauri_plugin_shell::process::CommandChild;
 use tauri_plugin_shell::ShellExt;
 
 // Global state for tracking export process
-static EXPORT_CANCELLED: AtomicBool = AtomicBool::new(false);
+static EXPORT_PROCESS: Mutex<Option<CommandChild>> = Mutex::new(None);
 
 #[derive(Clone, Serialize)]
 struct ExportProgress {
@@ -27,8 +28,6 @@ async fn export_side_by_side(
     trim_enabled: bool,
     audio_source: String, // "none", "video1", or "video2"
 ) -> Result<(), String> {
-    EXPORT_CANCELLED.store(false, Ordering::SeqCst);
-
     // Emit starting progress
     app.emit("export-progress", ExportProgress {
         progress: 0.0,
@@ -36,6 +35,14 @@ async fn export_side_by_side(
     }).ok();
 
     let shell = app.shell();
+
+    // Calculate the total duration for progress tracking
+    let total_duration = if trim_enabled {
+        (video1_end - video1_start).min(video2_end - video2_start)
+    } else {
+        // We'll update this when we get duration from FFmpeg
+        0.0
+    };
 
     // Build the filter complex for side-by-side video
     // Scale both videos to same height (720p) and ensure dimensions are even (divisible by 2)
@@ -95,47 +102,169 @@ async fn export_side_by_side(
         }
     }
 
+    // Add progress output to stderr (FFmpeg outputs progress info there)
     args.extend(vec![
-        "-progress".to_string(), "pipe:1".to_string(),
-        output_path,
+        "-progress".to_string(), "pipe:2".to_string(),
+        "-stats_period".to_string(), "0.5".to_string(),
+        output_path.clone(),
     ]);
 
     app.emit("export-progress", ExportProgress {
-        progress: 0.1,
+        progress: 0.05,
         status: "Processing videos...".to_string(),
     }).ok();
 
     // Spawn FFmpeg process
-    let output = shell
+    let (mut rx, child) = shell
         .sidecar("binaries/ffmpeg")
         .map_err(|e| format!("Failed to create FFmpeg sidecar: {}", e))?
         .args(args)
-        .output()
-        .await
-        .map_err(|e| format!("Failed to execute FFmpeg: {}", e))?;
+        .spawn()
+        .map_err(|e| format!("Failed to spawn FFmpeg: {}", e))?;
 
-    if EXPORT_CANCELLED.load(Ordering::SeqCst) {
-        app.emit("export-error", "Export cancelled").ok();
-        return Err("Export cancelled".to_string());
+    // Store the child process for potential cancellation
+    {
+        let mut process_guard = EXPORT_PROCESS.lock().map_err(|e| format!("Lock error: {}", e))?;
+        *process_guard = Some(child);
     }
 
-    if output.status.success() {
-        app.emit("export-progress", ExportProgress {
-            progress: 1.0,
-            status: "Complete!".to_string(),
-        }).ok();
-        app.emit("export-complete", ()).ok();
-        Ok(())
-    } else {
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        app.emit("export-error", stderr.to_string()).ok();
-        Err(format!("FFmpeg failed: {}", stderr))
+    let mut last_progress: f32 = 0.05;
+    let mut detected_duration: f64 = total_duration;
+
+    // Read output events
+    while let Some(event) = rx.recv().await {
+        match event {
+            tauri_plugin_shell::process::CommandEvent::Stdout(data) => {
+                let line = String::from_utf8_lossy(&data);
+                // Parse progress from stdout if using pipe:1
+                if let Some(progress_value) = parse_ffmpeg_progress(&line, detected_duration) {
+                    if progress_value > last_progress && progress_value < 1.0 {
+                        last_progress = progress_value;
+                        app.emit("export-progress", ExportProgress {
+                            progress: progress_value,
+                            status: format!("Encoding... {:.0}%", progress_value * 100.0),
+                        }).ok();
+                    }
+                }
+            }
+            tauri_plugin_shell::process::CommandEvent::Stderr(data) => {
+                let line = String::from_utf8_lossy(&data);
+
+                // Try to detect duration from FFmpeg output
+                if detected_duration == 0.0 {
+                    if let Some(dur) = parse_duration_from_stderr(&line) {
+                        detected_duration = dur;
+                    }
+                }
+
+                // Parse progress from stderr (where -progress pipe:2 outputs)
+                if let Some(progress_value) = parse_ffmpeg_progress(&line, detected_duration) {
+                    if progress_value > last_progress && progress_value < 1.0 {
+                        last_progress = progress_value;
+                        app.emit("export-progress", ExportProgress {
+                            progress: progress_value,
+                            status: format!("Encoding... {:.0}%", progress_value * 100.0),
+                        }).ok();
+                    }
+                }
+            }
+            tauri_plugin_shell::process::CommandEvent::Terminated(payload) => {
+                // Clear the stored process
+                {
+                    let mut process_guard = EXPORT_PROCESS.lock().map_err(|e| format!("Lock error: {}", e))?;
+                    *process_guard = None;
+                }
+
+                if let Some(code) = payload.code {
+                    if code == 0 {
+                        app.emit("export-progress", ExportProgress {
+                            progress: 1.0,
+                            status: "Complete!".to_string(),
+                        }).ok();
+                        app.emit("export-complete", ()).ok();
+                        return Ok(());
+                    } else {
+                        app.emit("export-error", format!("FFmpeg exited with code {}", code)).ok();
+                        return Err(format!("FFmpeg failed with exit code {}", code));
+                    }
+                } else {
+                    // Process was killed (cancelled)
+                    app.emit("export-error", "Export cancelled".to_string()).ok();
+                    // Try to delete partial output file
+                    let _ = std::fs::remove_file(&output_path);
+                    return Err("Export cancelled".to_string());
+                }
+            }
+            _ => {}
+        }
     }
+
+    Ok(())
+}
+
+fn parse_ffmpeg_progress(line: &str, total_duration: f64) -> Option<f32> {
+    // FFmpeg progress output format includes lines like:
+    // out_time_us=1234567
+    // out_time_ms=1234567
+    // out_time=00:00:01.234567
+
+    if total_duration <= 0.0 {
+        return None;
+    }
+
+    // Try parsing out_time_us (microseconds)
+    if let Some(time_str) = line.strip_prefix("out_time_us=") {
+        if let Ok(us) = time_str.trim().parse::<i64>() {
+            if us > 0 {
+                let seconds = us as f64 / 1_000_000.0;
+                let progress = (seconds / total_duration).min(0.99) as f32;
+                return Some(progress.max(0.05));
+            }
+        }
+    }
+
+    // Try parsing out_time (HH:MM:SS.microseconds format)
+    if let Some(time_str) = line.strip_prefix("out_time=") {
+        if let Some(seconds) = parse_time_to_seconds(time_str.trim()) {
+            if seconds > 0.0 {
+                let progress = (seconds / total_duration).min(0.99) as f32;
+                return Some(progress.max(0.05));
+            }
+        }
+    }
+
+    None
+}
+
+fn parse_time_to_seconds(time_str: &str) -> Option<f64> {
+    // Parse HH:MM:SS.microseconds format
+    let parts: Vec<&str> = time_str.split(':').collect();
+    if parts.len() == 3 {
+        let hours: f64 = parts[0].parse().ok()?;
+        let minutes: f64 = parts[1].parse().ok()?;
+        let seconds: f64 = parts[2].parse().ok()?;
+        return Some(hours * 3600.0 + minutes * 60.0 + seconds);
+    }
+    None
+}
+
+fn parse_duration_from_stderr(line: &str) -> Option<f64> {
+    // FFmpeg outputs duration like: Duration: 00:01:23.45
+    if let Some(idx) = line.find("Duration:") {
+        let after = &line[idx + 9..];
+        let duration_str = after.trim().split(',').next()?;
+        return parse_time_to_seconds(duration_str.trim());
+    }
+    None
 }
 
 #[tauri::command]
-fn cancel_export() {
-    EXPORT_CANCELLED.store(true, Ordering::SeqCst);
+fn cancel_export() -> Result<(), String> {
+    let mut process_guard = EXPORT_PROCESS.lock().map_err(|e| format!("Lock error: {}", e))?;
+    if let Some(child) = process_guard.take() {
+        child.kill().map_err(|e| format!("Failed to kill process: {}", e))?;
+    }
+    Ok(())
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
