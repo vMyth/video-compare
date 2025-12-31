@@ -22,9 +22,10 @@ Thumbs.db
 src-tauri/target/
 
 # FFmpeg binaries (user should download separately)
+src-tauri/binaries/ffmpeg*
 src-tauri/bin/ffmpeg*
+!src-tauri/binaries/.gitkeep
 !src-tauri/bin/.gitkeep
-src-tauri/ffmpeg-x86_64-pc-windows-msvc.exe
 
 
 build.log
