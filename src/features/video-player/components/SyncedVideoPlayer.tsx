@@ -377,6 +377,7 @@ export function SyncedVideoPlayer({ video1Path, video2Path }: SyncedVideoPlayerP
         currentTime={currentTime}
         duration={duration}
         isMuted={isMuted}
+        disabled={!video1Path || !video2Path}
         onPlayPause={handlePlayPause}
         onSeek={seek}
         onToggleMute={handleToggleMute}

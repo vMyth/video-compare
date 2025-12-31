@@ -3,6 +3,7 @@ interface VideoControlsProps {
   currentTime: number;
   duration: number;
   isMuted: boolean;
+  disabled?: boolean;
   onPlayPause: () => void;
   onSeek: (time: number) => void;
   onToggleMute: () => void;
@@ -14,6 +15,7 @@ export function VideoControls({
   currentTime,
   duration,
   isMuted,
+  disabled = false,
   onPlayPause,
   onSeek,
   onToggleMute,
@@ -27,12 +29,15 @@ export function VideoControls({
 
   const progress = duration > 0 ? (currentTime / duration) * 100 : 0;
 
+  const disabledClasses = disabled ? "opacity-50 cursor-not-allowed" : "";
+
   return (
-    <div className="flex items-center gap-2 p-4 bg-zinc-900 rounded-lg">
+    <div className={`flex items-center gap-2 p-4 bg-zinc-900 rounded-lg ${disabledClasses}`}>
       {/* Frame step back button */}
       <button
         onClick={() => onStepFrame(-1)}
-        className="w-8 h-8 flex items-center justify-center bg-zinc-800 hover:bg-zinc-700 rounded-full transition-colors"
+        disabled={disabled}
+        className="w-8 h-8 flex items-center justify-center bg-zinc-800 hover:bg-zinc-700 rounded-full transition-colors disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-zinc-800"
         title="Previous frame (,)"
       >
         <svg
@@ -48,7 +53,8 @@ export function VideoControls({
       {/* Play/Pause button */}
       <button
         onClick={onPlayPause}
-        className="w-10 h-10 flex items-center justify-center bg-zinc-800 hover:bg-zinc-700 rounded-full transition-colors"
+        disabled={disabled}
+        className="w-10 h-10 flex items-center justify-center bg-zinc-800 hover:bg-zinc-700 rounded-full transition-colors disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-zinc-800"
       >
         {isPlaying ? (
           <svg
@@ -82,7 +88,8 @@ export function VideoControls({
       {/* Frame step forward button */}
       <button
         onClick={() => onStepFrame(1)}
-        className="w-8 h-8 flex items-center justify-center bg-zinc-800 hover:bg-zinc-700 rounded-full transition-colors"
+        disabled={disabled}
+        className="w-8 h-8 flex items-center justify-center bg-zinc-800 hover:bg-zinc-700 rounded-full transition-colors disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-zinc-800"
         title="Next frame (.)"
       >
         <svg
@@ -113,7 +120,8 @@ export function VideoControls({
           step={0.1}
           value={currentTime}
           onChange={(e) => onSeek(Number(e.target.value))}
-          className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+          disabled={disabled}
+          className="absolute inset-0 w-full h-full opacity-0 cursor-pointer disabled:cursor-not-allowed"
         />
       </div>
 
@@ -123,7 +131,8 @@ export function VideoControls({
 
       <button
         onClick={onToggleMute}
-        className="w-10 h-10 flex items-center justify-center bg-zinc-800 hover:bg-zinc-700 rounded-full transition-colors"
+        disabled={disabled}
+        className="w-10 h-10 flex items-center justify-center bg-zinc-800 hover:bg-zinc-700 rounded-full transition-colors disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-zinc-800"
         title={isMuted ? "Unmute (M)" : "Mute (M)"}
       >
         {isMuted ? (

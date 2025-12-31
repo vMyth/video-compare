@@ -131,41 +131,59 @@ async fn export_side_by_side(
     let mut last_progress: f32 = 0.05;
     let mut detected_duration: f64 = total_duration;
 
+    // Buffers for incomplete lines (stdout/stderr may arrive in chunks)
+    let mut stdout_buffer = String::new();
+    let mut stderr_buffer = String::new();
+
     // Read output events
     while let Some(event) = rx.recv().await {
         match event {
             tauri_plugin_shell::process::CommandEvent::Stdout(data) => {
-                let line = String::from_utf8_lossy(&data);
-                // Parse progress from stdout if using pipe:1
-                if let Some(progress_value) = parse_ffmpeg_progress(&line, detected_duration) {
-                    if progress_value > last_progress && progress_value < 1.0 {
-                        last_progress = progress_value;
-                        app.emit("export-progress", ExportProgress {
-                            progress: progress_value,
-                            status: format!("Encoding... {:.0}%", progress_value * 100.0),
-                        }).ok();
+                stdout_buffer.push_str(&String::from_utf8_lossy(&data));
+
+                // Process complete lines
+                while let Some(newline_pos) = stdout_buffer.find('\n') {
+                    let line = stdout_buffer[..newline_pos].trim();
+
+                    if let Some(progress_value) = parse_ffmpeg_progress(line, detected_duration) {
+                        if progress_value > last_progress && progress_value < 1.0 {
+                            last_progress = progress_value;
+                            app.emit("export-progress", ExportProgress {
+                                progress: progress_value,
+                                status: format!("Encoding... {:.0}%", progress_value * 100.0),
+                            }).ok();
+                        }
                     }
+
+                    stdout_buffer = stdout_buffer[newline_pos + 1..].to_string();
                 }
             }
             tauri_plugin_shell::process::CommandEvent::Stderr(data) => {
-                let line = String::from_utf8_lossy(&data);
+                stderr_buffer.push_str(&String::from_utf8_lossy(&data));
 
-                // Try to detect duration from FFmpeg output
-                if detected_duration == 0.0 {
-                    if let Some(dur) = parse_duration_from_stderr(&line) {
-                        detected_duration = dur;
-                    }
-                }
+                // Process complete lines
+                while let Some(newline_pos) = stderr_buffer.find('\n') {
+                    let line = stderr_buffer[..newline_pos].trim();
 
-                // Parse progress from stderr (where -progress pipe:2 outputs)
-                if let Some(progress_value) = parse_ffmpeg_progress(&line, detected_duration) {
-                    if progress_value > last_progress && progress_value < 1.0 {
-                        last_progress = progress_value;
-                        app.emit("export-progress", ExportProgress {
-                            progress: progress_value,
-                            status: format!("Encoding... {:.0}%", progress_value * 100.0),
-                        }).ok();
+                    // Try to detect duration from FFmpeg output
+                    if detected_duration == 0.0 {
+                        if let Some(dur) = parse_duration_from_stderr(line) {
+                            detected_duration = dur;
+                        }
                     }
+
+                    // Parse progress from stderr (where -progress pipe:2 outputs)
+                    if let Some(progress_value) = parse_ffmpeg_progress(line, detected_duration) {
+                        if progress_value > last_progress && progress_value < 1.0 {
+                            last_progress = progress_value;
+                            app.emit("export-progress", ExportProgress {
+                                progress: progress_value,
+                                status: format!("Encoding... {:.0}%", progress_value * 100.0),
+                            }).ok();
+                        }
+                    }
+
+                    stderr_buffer = stderr_buffer[newline_pos + 1..].to_string();
                 }
             }
             tauri_plugin_shell::process::CommandEvent::Terminated(payload) => {

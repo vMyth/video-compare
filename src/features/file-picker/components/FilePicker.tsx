@@ -23,7 +23,7 @@ export function FilePicker({ onFileSelected, label, currentPath }: FilePickerPro
     }
   };
 
-  const fileName = currentPath?.split(/[\/]/).pop() || null;
+  const fileName = currentPath?.split(/[\\/]/).pop() || null;
 
   return (
     <button
