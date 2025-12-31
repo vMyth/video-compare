@@ -93,7 +93,7 @@ async fn export_side_by_side(
 
     // Spawn FFmpeg process
     let output = shell
-        .sidecar("ffmpeg")
+        .sidecar("binaries/ffmpeg")
         .map_err(|e| format!("Failed to create FFmpeg sidecar: {}", e))?
         .args(args)
         .output()

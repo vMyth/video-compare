@@ -38,7 +38,7 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ],
-    "externalBin": ["ffmpeg"]
+    "externalBin": ["binaries/ffmpeg"]
   },
   "plugins": {
     "shell": {
