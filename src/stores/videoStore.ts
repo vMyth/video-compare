@@ -73,8 +73,14 @@ export const useVideoStore = create<VideoState>((set, get) => ({
   isMuted: false,
   trimSettings: defaultTrimSettings,
 
-  setVideo1: (path) => set({ video1Path: path, video1Info: null }),
-  setVideo2: (path) => set({ video2Path: path, video2Info: null }),
+  setVideo1: (path) => {
+    set({ video1Path: path, video1Info: null, video1Duration: 0 });
+    get().computeTrimSettings();
+  },
+  setVideo2: (path) => {
+    set({ video2Path: path, video2Info: null, video2Duration: 0 });
+    get().computeTrimSettings();
+  },
   setVideo1Info: (info) => set({ video1Info: info }),
   setVideo2Info: (info) => set({ video2Info: info }),
   setShowInfoOverlay: (show) => set({ showInfoOverlay: show }),
