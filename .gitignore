@@ -24,6 +24,7 @@ src-tauri/target/
 # FFmpeg binaries (user should download separately)
 src-tauri/binaries/ffmpeg*
 src-tauri/bin/ffmpeg*
+src-tauri/ffmpeg*
 !src-tauri/binaries/.gitkeep
 !src-tauri/bin/.gitkeep
 

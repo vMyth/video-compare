@@ -51,7 +51,7 @@ A desktop application for comparing two videos side by side with synchronized pl
 
 ### Download Pre-built Installer
 
-Download the latest release from the [Releases](https://github.com/yourusername/video-compare/releases) page:
+Download the latest release from the [Releases](https://github.com/vMyth/video-compare/releases) page:
 
 - **Windows**: `Video Compare_x.x.x_x64-setup.exe` (NSIS installer)
 - **Windows MSI**: `Video Compare_x.x.x_x64_en-US.msi`
@@ -68,7 +68,7 @@ Download the latest release from the [Releases](https://github.com/yourusername/
 
 1. **Clone the repository**
    ```bash
-   git clone https://github.com/yourusername/video-compare.git
+   git clone https://github.com/vMyth/video-compare.git
    cd video-compare
    ```
 
