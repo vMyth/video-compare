@@ -163,11 +163,44 @@ export function useVideoSync(refs: VideoRefs, trimConfig?: TrimConfig) {
     };
   }, [syncState.isPlaying, syncVideos]);
 
+  const stepFrame = useCallback(
+    (direction: 1 | -1) => {
+      const v1 = refs.video1.current;
+      const v2 = refs.video2.current;
+
+      // Assume ~30fps, each frame is ~0.033s
+      const frameTime = 1 / 30;
+      const step = frameTime * direction;
+
+      let newRelativeTime = syncState.currentTime + step;
+      const maxDuration = trimConfig?.trimEnabled
+        ? trimConfig.effectiveDuration
+        : syncState.duration;
+
+      newRelativeTime = Math.max(0, Math.min(newRelativeTime, maxDuration));
+
+      let v1Time = newRelativeTime;
+      let v2Time = newRelativeTime;
+
+      if (trimConfig?.trimEnabled) {
+        v1Time = trimConfig.video1TrimStart + newRelativeTime;
+        v2Time = trimConfig.video2TrimStart + newRelativeTime;
+      }
+
+      if (v1) v1.currentTime = v1Time;
+      if (v2) v2.currentTime = v2Time;
+
+      setSyncState((prev) => ({ ...prev, currentTime: newRelativeTime }));
+    },
+    [refs, syncState.currentTime, syncState.duration, trimConfig]
+  );
+
   return {
     play,
     pause,
     seek,
     setDuration,
+    stepFrame,
     isPlaying: syncState.isPlaying,
     currentTime: syncState.currentTime,
     duration: syncState.duration,

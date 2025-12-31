@@ -6,6 +6,7 @@ interface VideoControlsProps {
   onPlayPause: () => void;
   onSeek: (time: number) => void;
   onToggleMute: () => void;
+  onStepFrame: (direction: 1 | -1) => void;
 }
 
 export function VideoControls({
@@ -16,6 +17,7 @@ export function VideoControls({
   onPlayPause,
   onSeek,
   onToggleMute,
+  onStepFrame,
 }: VideoControlsProps) {
   const formatTime = (seconds: number) => {
     const mins = Math.floor(seconds / 60);
@@ -26,7 +28,24 @@ export function VideoControls({
   const progress = duration > 0 ? (currentTime / duration) * 100 : 0;
 
   return (
-    <div className="flex items-center gap-4 p-4 bg-zinc-900 rounded-lg">
+    <div className="flex items-center gap-2 p-4 bg-zinc-900 rounded-lg">
+      {/* Frame step back button */}
+      <button
+        onClick={() => onStepFrame(-1)}
+        className="w-8 h-8 flex items-center justify-center bg-zinc-800 hover:bg-zinc-700 rounded-full transition-colors"
+        title="Previous frame (,)"
+      >
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          className="h-4 w-4"
+          viewBox="0 0 20 20"
+          fill="currentColor"
+        >
+          <path d="M8.445 14.832A1 1 0 0010 14v-2.798l5.445 3.63A1 1 0 0017 14V6a1 1 0 00-1.555-.832L10 8.798V6a1 1 0 00-1.555-.832l-6 4a1 1 0 000 1.664l6 4z" />
+        </svg>
+      </button>
+
+      {/* Play/Pause button */}
       <button
         onClick={onPlayPause}
         className="w-10 h-10 flex items-center justify-center bg-zinc-800 hover:bg-zinc-700 rounded-full transition-colors"
@@ -59,6 +78,24 @@ export function VideoControls({
           </svg>
         )}
       </button>
+
+      {/* Frame step forward button */}
+      <button
+        onClick={() => onStepFrame(1)}
+        className="w-8 h-8 flex items-center justify-center bg-zinc-800 hover:bg-zinc-700 rounded-full transition-colors"
+        title="Next frame (.)"
+      >
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          className="h-4 w-4"
+          viewBox="0 0 20 20"
+          fill="currentColor"
+        >
+          <path d="M4.555 5.168A1 1 0 003 6v8a1 1 0 001.555.832L10 11.202V14a1 1 0 001.555.832l6-4a1 1 0 000-1.664l-6-4A1 1 0 0010 6v2.798L4.555 5.168z" />
+        </svg>
+      </button>
+
+      <div className="w-2" />
 
       <span className="text-sm text-zinc-400 w-12 text-right font-mono">
         {formatTime(currentTime)}

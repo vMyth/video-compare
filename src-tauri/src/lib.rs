@@ -25,7 +25,7 @@ async fn export_side_by_side(
     video2_start: f64,
     video2_end: f64,
     trim_enabled: bool,
-    include_audio: bool,
+    audio_source: String, // "none", "video1", or "video2"
 ) -> Result<(), String> {
     EXPORT_CANCELLED.store(false, Ordering::SeqCst);
 
@@ -76,9 +76,23 @@ async fn export_side_by_side(
         "-crf".to_string(), quality.to_string(),
     ]);
 
-    // Handle audio
-    if !include_audio {
-        args.push("-an".to_string()); // No audio
+    // Handle audio based on source selection
+    match audio_source.as_str() {
+        "video1" => {
+            args.push("-map".to_string());
+            args.push("0:a?".to_string()); // Map audio from first input (? makes it optional)
+            args.push("-c:a".to_string());
+            args.push("aac".to_string());
+        }
+        "video2" => {
+            args.push("-map".to_string());
+            args.push("1:a?".to_string()); // Map audio from second input
+            args.push("-c:a".to_string());
+            args.push("aac".to_string());
+        }
+        _ => {
+            args.push("-an".to_string()); // No audio
+        }
     }
 
     args.extend(vec![

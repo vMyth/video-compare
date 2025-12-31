@@ -15,7 +15,7 @@ interface ExportOptions {
   video2Start: number;
   video2End: number;
   trimEnabled: boolean;
-  includeAudio: boolean;
+  audioSource: "none" | "video1" | "video2";
 }
 
 export function useExport() {
@@ -69,7 +69,7 @@ export function useExport() {
           video2Start: options.video2Start,
           video2End: options.video2End,
           trimEnabled: options.trimEnabled,
-          includeAudio: options.includeAudio,
+          audioSource: options.audioSource,
         });
       } catch (e) {
         setError(e as string);

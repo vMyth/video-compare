@@ -19,7 +19,7 @@ export function ExportModal({
   const { isExporting, progress, error, startExport, cancelExport } = useExport();
   const [preset, setPreset] = useState<"fast" | "medium" | "slow">("medium");
   const [quality, setQuality] = useState(23);
-  const [includeAudio, setIncludeAudio] = useState(false);
+  const [audioSource, setAudioSource] = useState<"none" | "video1" | "video2">("none");
 
   const { trimSettings, video1Duration, video2Duration } = useVideoStore();
 
@@ -38,7 +38,7 @@ export function ExportModal({
         video2Start: trimSettings.video2TrimStart,
         video2End: trimSettings.video2TrimEnd,
         trimEnabled: trimSettings.trimEnabled,
-        includeAudio,
+        audioSource,
       });
     }
   };
@@ -86,20 +86,20 @@ export function ExportModal({
               </p>
             </div>
 
-            {/* Audio option */}
+            {/* Audio source option */}
             <div className="mb-4">
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={includeAudio}
-                  onChange={(e) => setIncludeAudio(e.target.checked)}
-                  className="w-4 h-4 rounded bg-zinc-700 border-zinc-600 text-blue-500 focus:ring-blue-500 focus:ring-offset-zinc-800"
-                />
-                <span className="text-sm">Include audio</span>
+              <label className="block text-sm text-zinc-400 mb-2">
+                Audio Source
               </label>
-              <p className="text-xs text-zinc-500 mt-1 ml-6">
-                {includeAudio ? "Audio from Video 1 will be included" : "Export video only (no audio)"}
-              </p>
+              <select
+                value={audioSource}
+                onChange={(e) => setAudioSource(e.target.value as "none" | "video1" | "video2")}
+                className="w-full px-3 py-2 bg-zinc-900 border border-zinc-700 rounded-lg text-white"
+              >
+                <option value="none">No Audio</option>
+                <option value="video1">Video 1 Audio</option>
+                <option value="video2">Video 2 Audio</option>
+              </select>
             </div>
 
             {/* Trim info */}

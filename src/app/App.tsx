@@ -6,7 +6,7 @@ import { ExportModal } from "../features/export/components/ExportModal";
 import { useVideoStore } from "../stores/videoStore";
 
 function App() {
-  const { video1Path, video2Path, setVideo1, setVideo2 } = useVideoStore();
+  const { video1Path, video2Path, setVideo1, setVideo2, swapVideos, showInfoOverlay, toggleInfoOverlay } = useVideoStore();
   const [showExportModal, setShowExportModal] = useState(false);
 
   const canExport = video1Path && video2Path;
@@ -32,6 +32,44 @@ function App() {
             currentPath={video2Path}
             onFileSelected={setVideo2}
           />
+
+          {/* Swap videos button */}
+          {video1Path && video2Path && (
+            <button
+              onClick={swapVideos}
+              className="px-3 py-2 bg-zinc-700 hover:bg-zinc-600 rounded-lg transition-colors flex items-center gap-2"
+              title="Swap Videos (S)"
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                className="h-5 w-5"
+                viewBox="0 0 20 20"
+                fill="currentColor"
+              >
+                <path d="M8 5a1 1 0 100 2h5.586l-1.293 1.293a1 1 0 001.414 1.414l3-3a1 1 0 000-1.414l-3-3a1 1 0 10-1.414 1.414L13.586 5H8zM12 15a1 1 0 100-2H6.414l1.293-1.293a1 1 0 10-1.414-1.414l-3 3a1 1 0 000 1.414l3 3a1 1 0 001.414-1.414L6.414 15H12z" />
+              </svg>
+              Swap
+            </button>
+          )}
+
+          {/* Info overlay toggle */}
+          {(video1Path || video2Path) && (
+            <button
+              onClick={toggleInfoOverlay}
+              className={`px-3 py-2 rounded-lg transition-colors flex items-center gap-2 ${showInfoOverlay ? "bg-blue-600 hover:bg-blue-500" : "bg-zinc-700 hover:bg-zinc-600"}`}
+              title="Toggle Video Info (I)"
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                className="h-5 w-5"
+                viewBox="0 0 20 20"
+                fill="currentColor"
+              >
+                <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clipRule="evenodd" />
+              </svg>
+              Info
+            </button>
+          )}
 
           <button
             onClick={() => setShowExportModal(true)}
@@ -60,7 +98,7 @@ function App() {
         {video1Path && video2Path && <TrimControls />}
 
         <div className="mt-6 text-center text-zinc-500 text-sm">
-          <p>Keyboard shortcuts: Space = Play/Pause, Arrow keys = Seek, M = Mute</p>
+          <p>Keyboard: Space = Play/Pause, Arrows = Seek 5s, &lt; &gt; = Frame step, M = Mute, S = Swap, I = Info</p>
         </div>
       </div>
 
