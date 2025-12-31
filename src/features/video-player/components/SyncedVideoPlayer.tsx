@@ -4,7 +4,6 @@ import { VideoControls } from "./VideoControls";
 import { getVideoSource } from "../../../services/tauri";
 import { useVideoStore } from "../../../stores/videoStore";
 import { listen } from "@tauri-apps/api/event";
-import { getCurrentWindow } from "@tauri-apps/api/window";
 
 const VIDEO_EXTENSIONS = ["mp4", "webm", "mov", "avi", "mkv"];
 
