@@ -256,7 +256,6 @@ export function SyncedVideoPlayer({ video1Path, video2Path }: SyncedVideoPlayerP
                   console.error("Video 1 error:", e, (e.target as HTMLVideoElement).error);
                 }}
                 onCanPlay={() => setLoading1(false)}
-                controls
                 className="w-full rounded-lg bg-black aspect-video object-contain"
               />
               {/* Loading overlay */}
@@ -323,7 +322,6 @@ export function SyncedVideoPlayer({ video1Path, video2Path }: SyncedVideoPlayerP
                   console.error("Video 2 error:", e, (e.target as HTMLVideoElement).error);
                 }}
                 onCanPlay={() => setLoading2(false)}
-                controls
                 className="w-full rounded-lg bg-black aspect-video object-contain"
               />
               {/* Loading overlay */}
